@@ -20,104 +20,104 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class RequestLoggingWebFilterTest {
 
-	private static final String LOGGER_NAME = "guru.springframework.spring6reactiveexamples.config.RequestLoggingWebFilter";
+    private static final String LOGGER_NAME = "guru.springframework.spring6reactiveexamples.config.RequestLoggingWebFilter";
 
-	private Logger logger;
+    private Logger logger;
 
-	private ListAppender<ILoggingEvent> appender;
+    private ListAppender<ILoggingEvent> appender;
 
-	private RequestLoggingWebFilter filter;
+    private RequestLoggingWebFilter filter;
 
-	@BeforeEach
-	void setUp() {
-		logger = (Logger) LoggerFactory.getLogger(LOGGER_NAME);
-		logger.setLevel(Level.DEBUG);
-		appender = new ListAppender<>();
-		appender.start();
-		logger.addAppender(appender);
-		filter = new RequestLoggingWebFilter(List.of());
-	}
+    @BeforeEach
+    void setUp() {
+        logger = (Logger) LoggerFactory.getLogger(LOGGER_NAME);
+        logger.setLevel(Level.DEBUG);
+        appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        filter = new RequestLoggingWebFilter(List.of());
+    }
 
-	@AfterEach
-	void tearDown() {
-		logger.detachAppender(appender);
-		logger.setLevel(Level.INFO);
-	}
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(appender);
+        logger.setLevel(Level.INFO);
+    }
 
-	@Test
-	void logsRequestAndResponseWhenDebugEnabled() {
-		WebTestClient client = client();
+    @Test
+    void logsRequestAndResponseWhenDebugEnabled() {
+        WebTestClient client = client();
 
-		client.get().uri("/api/v1/beer").header("X-Test", "abc").exchange().expectStatus().isOk();
+        client.get().uri("/api/v1/beer").header("X-Test", "abc").exchange().expectStatus().isOk();
 
-		List<String> messages = messages();
-		assertThat(messages).anyMatch(msg -> msg.contains("Before request [GET /api/v1/beer]"))
-			.anyMatch(msg -> msg.contains("X-Test=abc"))
-			.anyMatch(msg -> msg.contains("After request [GET /api/v1/beer] status="));
-	}
+        List<String> messages = messages();
+        assertThat(messages).anyMatch(msg -> msg.contains("Before request [GET /api/v1/beer]"))
+            .anyMatch(msg -> msg.contains("X-Test=abc"))
+            .anyMatch(msg -> msg.contains("After request [GET /api/v1/beer] status="));
+    }
 
-	@Test
-	void logsPayloadWhenDebugEnabled() {
-		WebTestClient client = client();
+    @Test
+    void logsPayloadWhenDebugEnabled() {
+        WebTestClient client = client();
 
-		client.post()
-			.uri("/api/v1/beer")
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue("{\"name\":\"test\"}")
-			.exchange()
-			.expectStatus()
-			.isOk();
+        client.post()
+            .uri("/api/v1/beer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("{\"name\":\"test\"}")
+            .exchange()
+            .expectStatus()
+            .isOk();
 
-		assertThat(messages()).anyMatch(msg -> msg.contains("Payload: {\"name\":\"test\"}"));
-	}
+        assertThat(messages()).anyMatch(msg -> msg.contains("Payload: {\"name\":\"test\"}"));
+    }
 
-	@Test
-	void truncatesPayloadAboveLimit() {
-		WebTestClient client = client();
+    @Test
+    void truncatesPayloadAboveLimit() {
+        WebTestClient client = client();
 
-		String largePayload = "a".repeat(12000);
-		client.post()
-			.uri("/api/v1/beer")
-			.contentType(MediaType.APPLICATION_JSON)
-			.bodyValue(largePayload)
-			.exchange()
-			.expectStatus()
-			.isOk();
+        String largePayload = "a".repeat(12000);
+        client.post()
+            .uri("/api/v1/beer")
+            .contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(largePayload)
+            .exchange()
+            .expectStatus()
+            .isOk();
 
-		String payloadLog = messages().stream().filter(msg -> msg.startsWith("Payload: ")).findFirst().orElseThrow();
-		assertThat(payloadLog).hasSize("Payload: ".length() + 10000);
-	}
+        String payloadLog = messages().stream().filter(msg -> msg.startsWith("Payload: ")).findFirst().orElseThrow();
+        assertThat(payloadLog).hasSize("Payload: ".length() + 10000);
+    }
 
-	@Test
-	void doesNotLogExcludedPath() {
-		filter = new RequestLoggingWebFilter(List.of("/actuator/health"));
-		WebTestClient client = client();
+    @Test
+    void doesNotLogExcludedPath() {
+        filter = new RequestLoggingWebFilter(List.of("/actuator/health"));
+        WebTestClient client = client();
 
-		client.get().uri("/actuator/health").exchange().expectStatus().isOk();
+        client.get().uri("/actuator/health").exchange().expectStatus().isOk();
 
-		assertThat(messages()).isEmpty();
-	}
+        assertThat(messages()).isEmpty();
+    }
 
-	@Test
-	void doesNotLogWhenDebugDisabled() {
-		logger.setLevel(Level.INFO);
-		WebTestClient client = client();
+    @Test
+    void doesNotLogWhenDebugDisabled() {
+        logger.setLevel(Level.INFO);
+        WebTestClient client = client();
 
-		client.get().uri("/api/v1/beer").exchange().expectStatus().isOk();
+        client.get().uri("/api/v1/beer").exchange().expectStatus().isOk();
 
-		assertThat(messages()).isEmpty();
-	}
+        assertThat(messages()).isEmpty();
+    }
 
-	private WebTestClient client() {
-		WebHandler okHandler = exchange -> {
-			exchange.getResponse().setStatusCode(HttpStatus.OK);
-			return exchange.getRequest().getBody().doOnNext(DataBufferUtils::release).then();
-		};
-		return WebTestClient.bindToWebHandler(okHandler).webFilter(filter).build();
-	}
+    private WebTestClient client() {
+        WebHandler okHandler = exchange -> {
+            exchange.getResponse().setStatusCode(HttpStatus.OK);
+            return exchange.getRequest().getBody().doOnNext(DataBufferUtils::release).then();
+        };
+        return WebTestClient.bindToWebHandler(okHandler).webFilter(filter).build();
+    }
 
-	private List<String> messages() {
-		return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
-	}
+    private List<String> messages() {
+        return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+    }
 
 }
