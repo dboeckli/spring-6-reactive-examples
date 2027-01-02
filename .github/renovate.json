@@ -113,6 +113,13 @@
             "automerge": false,
             "automergeType": "pr",
             "ignoreTests": true
+        },
+        {
+            "description": "Mend-hosted Renovate runner has no Java for ./mvnw wrapper:wrapper; skip maven-wrapper artifact updates and regenerate wrapper scripts manually or in CI",
+            "matchManagers": [
+                "maven-wrapper"
+            ],
+            "skipArtifactsUpdate": true
         }
     ],
     "customManagers": [
